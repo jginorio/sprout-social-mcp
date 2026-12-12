@@ -37,6 +37,14 @@ export async function fetchWithRetry(
   throw lastError ?? new Error("Sprout Social API request failed");
 }
 
+const DEFAULT_API_BASE = "https://api.sproutsocial.com";
+
+export function resolveApiBase(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = env.SPROUT_SOCIAL_API_BASE?.trim();
+  if (!raw) return DEFAULT_API_BASE;
+  return raw.replace(/\/+$/, "");
+}
+
 export function extractCustomerIds(payload: unknown): Array<{ id: string; name?: string }> {
   const data = (payload as { data?: Array<{ customer_id?: string | number; name?: string }> })?.data;
   if (!Array.isArray(data)) return [];

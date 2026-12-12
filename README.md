@@ -95,6 +95,8 @@ In Devin's MCP settings, add a new server:
 |---|---|---|
 | `SPROUT_SOCIAL_API_KEY` | Yes | Your Sprout Social API token |
 | `SPROUT_SOCIAL_CUSTOMER_ID` | If the token sees more than one customer | Your Sprout Social customer ID. Optional when the token has access to exactly one customer — the server reads it from `/metadata/client`. |
+| `SPROUT_SOCIAL_GROUP_ID` | For `create_publishing_post` when `group_id` is omitted | Sprout group ID used as the fallback for draft creation. Use `get_groups` to find it. An explicit `group_id` argument wins. |
+| `SPROUT_SOCIAL_API_BASE` | No | API origin. Defaults to `https://api.sproutsocial.com`. Set it only to point this server at another host, including the local mock used by `.cursor/skills/verify-sprout`. |
 
 ## Available Tools
 
@@ -136,7 +138,7 @@ In Devin's MCP settings, add a new server:
 
 | Tool | Description |
 |---|---|
-| `create_publishing_post` | Create a new post to be published at a scheduled time |
+| `create_publishing_post` | Create a draft on the publishing calendar. Sprout only accepts drafts (`is_draft: true`). Requires `customer_profile_ids` and `group_id` (or `SPROUT_SOCIAL_GROUP_ID`). |
 | `get_publishing_post` | Retrieve details of a specific publishing post |
 
 ### Media
@@ -228,9 +230,46 @@ get_post_analytics(..., tag_ids: ["12345"], tagged_only: true)
 
 The filter uses `internal.tags.id.eq(...)` / `internal.tags.id.exists(true)` on the Posts Analytics API. `tag_id.eq(...)` is **not** valid on that endpoint.
 
+### Creating a draft post
+
+`create_publishing_post` calls `POST /v1/{customer_id}/publishing/posts` with one flat JSON object. Sprout's Publishing Posts API creates drafts only, so the tool always sends `is_draft: true` and rejects `false` before any request.
+
+```
+{
+  "group_id": 55667788,
+  "customer_profile_ids": [2345, 5678],
+  "is_draft": true,
+  "text": "A draft post",
+  "delivery": {
+    "scheduled_times": ["2026-12-31T18:20:00Z"],
+    "type": "SCHEDULED"
+  },
+  "media": [
+    { "media_id": "1234-abcd-7890", "media_type": "PHOTO" }
+  ],
+  "tag_ids": [123, 456]
+}
+```
+
+- `group_id` is required. Pass it, or set `SPROUT_SOCIAL_GROUP_ID`. `get_groups` lists IDs. An explicit argument overrides the environment variable.
+- `customer_profile_ids` is a required array of profile IDs from `get_profiles`. Every profile must belong to that group.
+- `text` is optional per network and is sent only when provided.
+- `scheduled_times` is optional. When you pass one or more ISO 8601 UTC timestamps, the body includes `delivery` with `type: "SCHEDULED"`. With no times, `delivery` is omitted.
+- `media` is an optional array of `{ media_id, media_type }`. `media_type` is `PHOTO`, `VIDEO`, or `DOCUMENT`. `media_id` comes from `upload_media` and stays a string.
+- `tag_ids` is an optional array of tag IDs from `get_tags`.
+
+`group_id`, `customer_profile_ids`, and `tag_ids` are sent as JSON integers. Numeric strings are accepted and converted. `media_id` stays a string.
+
+```
+Ask: "Save a draft to the Facebook and Instagram profiles next Friday"
+→ get_groups (for group_id)
+→ get_profiles (for customer_profile_id values in that group)
+→ create_publishing_post with customer_profile_ids, text, scheduled_times, and is_draft true
+```
+
 ### Finding Profile IDs
 
-Use `get_profiles` first to discover your `customer_profile_id` values, then pass them to analytics or publishing tools.
+Use `get_profiles` first to discover your `customer_profile_id` values, then pass them to analytics or publishing tools. Use `get_groups` before creating a draft so the post has a `group_id`.
 
 ## Development
 
