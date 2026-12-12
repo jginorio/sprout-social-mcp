@@ -19,7 +19,7 @@ No installation required:
 ```bash
 SPROUT_SOCIAL_API_KEY=your-token \
 SPROUT_SOCIAL_CUSTOMER_ID=your-customer-id \
-npx sprout-social-mcp
+npx @jginorio/sprout-social-mcp
 ```
 
 ### Configuration with Claude Desktop
@@ -31,7 +31,7 @@ Add to your `claude_desktop_config.json`:
   "mcpServers": {
     "sprout-social": {
       "command": "npx",
-      "args": ["-y", "sprout-social-mcp"],
+      "args": ["-y", "@jginorio/sprout-social-mcp"],
       "env": {
         "SPROUT_SOCIAL_API_KEY": "your-api-token",
         "SPROUT_SOCIAL_CUSTOMER_ID": "your-customer-id"
@@ -50,7 +50,7 @@ Add to your `.cursor/mcp.json`:
   "mcpServers": {
     "sprout-social": {
       "command": "npx",
-      "args": ["-y", "sprout-social-mcp"],
+      "args": ["-y", "@jginorio/sprout-social-mcp"],
       "env": {
         "SPROUT_SOCIAL_API_KEY": "your-api-token",
         "SPROUT_SOCIAL_CUSTOMER_ID": "your-customer-id"
@@ -69,7 +69,7 @@ Add to your `.vscode/mcp.json`:
   "servers": {
     "sprout-social": {
       "command": "npx",
-      "args": ["-y", "sprout-social-mcp"],
+      "args": ["-y", "@jginorio/sprout-social-mcp"],
       "env": {
         "SPROUT_SOCIAL_API_KEY": "your-api-token",
         "SPROUT_SOCIAL_CUSTOMER_ID": "your-customer-id"
@@ -84,7 +84,7 @@ Add to your `.vscode/mcp.json`:
 In Devin's MCP settings, add a new server:
 
 - **Name:** `sprout-social`
-- **Command:** `npx -y sprout-social-mcp`
+- **Command:** `npx -y @jginorio/sprout-social-mcp`
 - **Environment Variables:**
   - `SPROUT_SOCIAL_API_KEY` → your API token
   - `SPROUT_SOCIAL_CUSTOMER_ID` → your customer ID
