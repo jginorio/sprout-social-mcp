@@ -117,9 +117,23 @@ In Devin's MCP settings, add a new server:
 
 | Tool | Description |
 |---|---|
-| `get_profile_analytics` | Profile-level analytics (impressions, engagements, etc.) for a date range |
-| `get_post_analytics` | Post-level analytics with pagination. Supports impressions, engagements, reactions, video views, and tag filters |
+| `get_profile_analytics` | Profile analytics for a date range, including Facebook and Instagram paid vs organic metrics. No ad spend, CPC, CPM, CTR, or ROAS |
+| `get_post_analytics` | Post analytics with pagination. Facebook posts support paid/organic impressions and video views plus `is_boosted`. Instagram posts do not return paid metrics |
 | `get_tag_performance` | Tag Performance Report-style rollup: automatically pull tagged posts and aggregate lifetime metrics by tag |
+
+#### Paid vs organic performance
+
+`get_profile_analytics` and `get_post_analytics` can split some owned activity into paid and organic. Sprout's Public API still excludes ad-account data: there are no campaign, ad, or dark-post endpoints, and no ad spend, CPC, CPM, CTR, or ROAS. Those require Meta's Marketing API.
+
+Profile metrics use `POST /v1/{customer_id}/analytics/profiles`. Pick keys from the `network_type` returned by `get_profiles`:
+
+- **Facebook pages** (`facebook`, not `facebook_page`): `impressions_paid`, `impressions_organic`, `engagements_paid`, `engagements_organic`, `reactions_paid`, `reactions_organic`, `comments_paid`, `comments_organic`, `shares_paid`, `shares_organic`, `post_link_clicks_paid`, `post_link_clicks_organic`, `post_content_clicks_other_paid`, `post_content_clicks_other_organic`, `video_views_paid`, `video_views_organic`. Premium Analytics adds `video_views_30s_complete_paid`, `video_views_30s_complete_organic`, `video_views_partial_paid`, and `video_views_partial_organic`.
+- **Instagram** (`fb_instagram_account`): `impressions_paid` (Paid Views), `impressions_organic`, `engagements_paid`, `engagements_organic`, `reactions_paid`, `reactions_organic`, `comments_paid`, `comments_organic`, `saves_paid`, `saves_organic`, `shares_paid`, `shares_organic`.
+
+Post metrics:
+
+- **Facebook posts** support `lifetime.impressions_paid`, `lifetime.impressions_organic`, `lifetime.video_views_paid`, and `lifetime.video_views_organic`. Premium Analytics adds `lifetime.video_views_30s_complete_paid`, `lifetime.video_views_30s_complete_organic`, `lifetime.video_views_partial_paid`, and `lifetime.video_views_partial_organic`. Pass `is_boosted` in `fields` to see whether an organic post was boosted. It is a field, not a metric.
+- **Instagram posts** do not return paid metrics or `is_boosted`. Sprout omits those keys and still returns a successful response. Ad spend, ROAS, CPC, CPM, CTR, and campaign or dark-ad data are not in this API.
 
 ### Messages
 
@@ -190,10 +204,16 @@ Ask: "Top posts by impressions last month"
 - `lifetime.post_link_clicks` — clicks on links in the post
 - `lifetime.post_content_clicks` — total clicks on post content
 - `lifetime.post_content_clicks_other` — other content clicks
+- `lifetime.impressions_paid` / `lifetime.impressions_organic` — paid vs organic impressions
+- `lifetime.video_views_paid` / `lifetime.video_views_organic` — paid vs organic video views
+- `is_boosted` — field (not a metric) that flags a boosted organic post. Request it in `fields`
+
+Premium paid/organic video view metrics, and the profile-level paid/organic keys, are listed under [Paid vs organic performance](#paid-vs-organic-performance).
 
 > **Platform limitations:**
 > - **Reach** (`lifetime.reach`) is NOT available at the post level — only at the profile level via `get_profile_analytics`. This is a Sprout Social API limitation.
 > - **Click metrics** are only available for Facebook posts. For Instagram, the API silently ignores them (no error, but no data returned).
+> - **Instagram posts** do not return paid metrics or `is_boosted`. Sprout omits those keys. Ad-account spend, ROAS, CPC, CPM, CTR, and campaign or dark-ad data require Meta's Marketing API, not Sprout's Public API.
 
 **Invalid metrics** (will cause errors): `lifetime.comments`, `lifetime.shares`, `lifetime.reach`
 

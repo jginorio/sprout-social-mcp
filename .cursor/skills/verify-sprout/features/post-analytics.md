@@ -33,5 +33,6 @@ Preconditions:
 - This drive requests a single page. It does not pass `all_pages` or `guid_cursor`. Do not describe pagination as verified from this result.
 - `page` belongs in the JSON body. A URL query `?page=` is not this tool's contract.
 - Metrics such as `lifetime.reach` are invalid at post level. This recipe asks for `lifetime.impressions` and `lifetime.engagements` only.
+- Paid vs organic keys and `is_boosted` are documented on the tool. This drive does not request them, so a passing post-analytics drive does not prove those metric values. Doctor checks that the tool descriptions expose the guidance.
 - The mock ignores the metrics list and returns a fixed post. The proof that the server asked for the right window is the captured filter body, not the metric numbers in the response.
 - `--live` reads the real account and does not capture the outbound HTTP body.
