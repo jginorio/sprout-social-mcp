@@ -10,9 +10,13 @@ import {
   type AnalyticsPost,
   type TagMeta,
 } from "./tag-performance.js";
-import { extractCustomerIds, fetchWithRetry } from "./sprout-http.js";
+import { extractCustomerIds, fetchWithRetry, resolveApiBase } from "./sprout-http.js";
+import {
+  DRAFT_ONLY_MESSAGE,
+  PUBLISHING_MEDIA_TYPES,
+  sendCreatePublishingPost,
+} from "./publishing-post.js";
 
-const SPROUT_API_BASE = "https://api.sproutsocial.com";
 const PAGE_GAP_MS = 250;
 
 function getApiKey(): string {
@@ -73,7 +77,7 @@ async function sproutRequest(
 ): Promise<unknown> {
   const apiKey = getApiKey();
   const customerId = await getCustomerId();
-  const url = `${SPROUT_API_BASE}/v1/${customerId}${path}`;
+  const url = `${resolveApiBase()}/v1/${customerId}${path}`;
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
@@ -93,7 +97,7 @@ async function sproutRequest(
 
 async function sproutMetadataRequest(path: string): Promise<unknown> {
   const apiKey = getApiKey();
-  const url = `${SPROUT_API_BASE}/v1${path}`;
+  const url = `${resolveApiBase()}/v1${path}`;
 
   const response = await fetchWithRetry(url, {
     method: "GET",
@@ -938,54 +942,94 @@ server.tool(
 
 server.tool(
   "create_publishing_post",
-  "Create a new publishing post in Sprout Social to be published at a future time. " +
-    "The post will appear in Sprout's publishing calendar.",
+  "Create a draft Sprout Social publishing post (POST /v1/{customer_id}/publishing/posts). " +
+    "Sprout's Publishing Posts API only creates drafts, so is_draft is always true and the draft appears on the publishing calendar. " +
+    "Sends one flat JSON object: group_id, customer_profile_ids, is_draft, and, only when provided, text, delivery (from scheduled_times), media ({media_id, media_type}), and tag_ids. " +
+    "group_id is required by Sprout. Pass it or set SPROUT_SOCIAL_GROUP_ID. " +
+    "Use get_groups, get_profiles, get_tags, and upload_media to discover IDs. Integer IDs may be passed as numbers or numeric strings; media_id stays a string.",
   {
-    profile_ids: z
-      .array(z.string())
+    group_id: z
+      .union([z.string(), z.number()])
+      .optional()
       .describe(
-        "Array of customer_profile_id values the post will be published to."
+        "Sprout group ID (integer). Required by the Publishing Posts API. " +
+          "Falls back to the SPROUT_SOCIAL_GROUP_ID environment variable when omitted. " +
+          "Use get_groups to list group_id values. Profiles on the post must belong to this group."
       ),
-    text: z.string().describe("The text content of the post."),
-    scheduled_time: z
+    customer_profile_ids: z
+      .array(z.union([z.string(), z.number()]))
+      .min(1)
+      .describe(
+        "Profile IDs the draft is created for. Integers from get_profiles (customer_profile_id). " +
+          "Sent as a JSON array of numbers. All profiles must belong to the same group."
+      ),
+    text: z
       .string()
+      .optional()
       .describe(
-        "ISO 8601 datetime when the post should be published (e.g. '2026-06-30T18:00:00Z')."
+        "Post text. Optional for some networks when media is attached. Included in the request only when provided."
       ),
-    media_ids: z
+    scheduled_times: z
       .array(z.string())
       .optional()
       .describe(
-        "Array of media IDs (from upload_media) to attach to the post."
+        "Optional ISO 8601 UTC timestamps. When at least one is set, the request includes " +
+          'delivery: { scheduled_times, type: "SCHEDULED" }. Sprout requires future times and rounds seconds down to the minute. ' +
+          "Omit to create a draft with no scheduled delivery."
+      ),
+    media: z
+      .array(
+        z.object({
+          media_id: z
+            .string()
+            .describe("Media ID string returned by upload_media."),
+          media_type: z
+            .enum(PUBLISHING_MEDIA_TYPES)
+            .describe("PHOTO, VIDEO, or DOCUMENT. Required for each media item."),
+        })
+      )
+      .optional()
+      .describe(
+        "Optional media objects. Each item is sent as { media_id, media_type }. Order is the order on the post."
       ),
     is_draft: z
       .boolean()
+      .default(true)
+      .refine((value) => value === true, { message: DRAFT_ONLY_MESSAGE })
+      .describe(
+        "Required by Sprout and always sent as true. The Publishing Posts API creates drafts only. " +
+          "Defaults to true. false is rejected and no request is sent."
+      ),
+    tag_ids: z
+      .array(z.union([z.string(), z.number()]))
       .optional()
-      .describe("If true, creates the post as a draft (default: false)."),
-    tags: z
-      .array(z.string())
-      .optional()
-      .describe("Array of tag IDs to apply to the post."),
+      .describe(
+        "Optional Sprout tag IDs (integers) from get_tags. Sent as a JSON array of numbers."
+      ),
   },
-  async ({ profile_ids, text, scheduled_time, media_ids, is_draft, tags }) => {
-    const entries = profile_ids.map((profileId) => {
-      const entry: Record<string, unknown> = {
-        customer_profile_id: profileId,
+  async ({
+    group_id,
+    customer_profile_ids,
+    text,
+    scheduled_times,
+    media,
+    is_draft,
+    tag_ids,
+  }) => {
+    const data = await sendCreatePublishingPost({
+      customerId: await getCustomerId(),
+      apiKey: getApiKey(),
+      apiBase: resolveApiBase(),
+      groupIdEnv: process.env.SPROUT_SOCIAL_GROUP_ID,
+      input: {
+        group_id,
+        customer_profile_ids,
         text,
-        scheduled_time,
-        is_draft: is_draft ?? false,
-      };
-      if (media_ids && media_ids.length > 0) {
-        entry.media = media_ids.map((id) => ({ id }));
-      }
-      if (tags && tags.length > 0) {
-        entry.tags = tags;
-      }
-      return entry;
-    });
-
-    const data = await sproutRequest("POST", "/publishing/posts", {
-      entries,
+        scheduled_times,
+        media,
+        is_draft,
+        tag_ids,
+      },
     });
     return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
   }
@@ -1022,7 +1066,7 @@ server.tool(
   async ({ media_url }) => {
     const apiKey = getApiKey();
     const customerId = await getCustomerId();
-    const url = `${SPROUT_API_BASE}/v1/${customerId}/media`;
+    const url = `${resolveApiBase()}/v1/${customerId}/media`;
 
     const formData = new FormData();
     formData.append("media_url", media_url);
