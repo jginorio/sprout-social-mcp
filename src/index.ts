@@ -396,19 +396,47 @@ server.tool(
 
 server.tool(
   "get_profile_analytics",
-  "Get owned profile-level analytics (impressions, engagements, etc.) for one or more profiles over a reporting period. " +
-    "Requires a reporting_period filter in the format 'YYYY-MM-DD...YYYY-MM-DD' (max 1 year span).",
+  "Get owned profile-level analytics for one or more profiles over a reporting period " +
+    "(POST /v1/{customer_id}/analytics/profiles). " +
+    "Requires reporting_period 'YYYY-MM-DD...YYYY-MM-DD' (max 1 year). " +
+    "Paid vs organic keys (a total such as 'impressions' still combines both when the network provides a total). " +
+    "Match network_type from get_profiles. " +
+    "Facebook pages (network_type 'facebook', not 'facebook_page'): " +
+    "impressions_paid, impressions_organic, engagements_paid, engagements_organic, " +
+    "reactions_paid, reactions_organic, comments_paid, comments_organic, " +
+    "shares_paid, shares_organic, post_link_clicks_paid, post_link_clicks_organic, " +
+    "post_content_clicks_other_paid, post_content_clicks_other_organic, " +
+    "video_views_paid, video_views_organic. " +
+    "Premium Analytics: video_views_30s_complete_paid, video_views_30s_complete_organic, " +
+    "video_views_partial_paid, video_views_partial_organic. " +
+    "Instagram (network_type 'fb_instagram_account'): impressions_paid (Paid Views), impressions_organic, " +
+    "engagements_paid, engagements_organic, reactions_paid, reactions_organic, " +
+    "comments_paid, comments_organic, saves_paid, saves_organic, shares_paid, shares_organic. " +
+    "Sprout's Public API excludes ad-account data: no campaign, ad, or dark-post endpoints, " +
+    "and no ad spend, CPC, CPM, CTR, or ROAS.",
   {
     profile_ids: z
       .array(z.string())
       .describe(
-        "Array of customer_profile_id values to query. Use get_profiles to discover available IDs."
+        "Array of customer_profile_id values to query. Use get_profiles to discover available IDs and network_type."
       ),
     metrics: z
       .array(z.string())
       .describe(
         "Metrics to retrieve, e.g. ['impressions', 'engagements', 'reactions', 'post_link_clicks']. " +
-          "Available metrics depend on profile type."
+          "Available metrics depend on profile type. " +
+          "Facebook pages (network_type 'facebook'): " +
+          "impressions_paid, impressions_organic, engagements_paid, engagements_organic, " +
+          "reactions_paid, reactions_organic, comments_paid, comments_organic, " +
+          "shares_paid, shares_organic, post_link_clicks_paid, post_link_clicks_organic, " +
+          "post_content_clicks_other_paid, post_content_clicks_other_organic, " +
+          "video_views_paid, video_views_organic. " +
+          "Premium Analytics: video_views_30s_complete_paid, video_views_30s_complete_organic, " +
+          "video_views_partial_paid, video_views_partial_organic. " +
+          "Instagram (network_type 'fb_instagram_account'): impressions_paid (Paid Views), impressions_organic, " +
+          "engagements_paid, engagements_organic, reactions_paid, reactions_organic, " +
+          "comments_paid, comments_organic, saves_paid, saves_organic, shares_paid, shares_organic. " +
+          "Not available: ad spend, CPC, CPM, CTR, ROAS, or campaign, ad, or dark-post metrics."
       ),
     reporting_period_start: z
       .string()
@@ -443,7 +471,14 @@ server.tool(
     "Responses include internal.tags.id by default so posts can be grouped by tag. " +
     "Supports sort (e.g. lifetime.impressions:desc), timezone, page, all_pages auto-pagination, and guid_cursor for walking past the ~10k page cap. " +
     "For a Tag Performance Report-style rollup, prefer get_tag_performance. " +
-    "IMPORTANT: The page parameter must be in the request body, not as a URL query parameter.",
+    "IMPORTANT: The page parameter must be in the request body, not as a URL query parameter. " +
+    "Paid vs organic: Facebook posts support lifetime.impressions_paid, lifetime.impressions_organic, " +
+    "lifetime.video_views_paid, lifetime.video_views_organic. " +
+    "Premium Analytics also supports lifetime.video_views_30s_complete_paid, lifetime.video_views_30s_complete_organic, " +
+    "lifetime.video_views_partial_paid, lifetime.video_views_partial_organic. " +
+    "Add field is_boosted to identify boosted organic Facebook posts. " +
+    "Instagram posts do not return paid metrics or is_boosted (those keys are omitted, not errors). " +
+    "Sprout's Public API does not expose ad-account spend, ROAS, CPC, CPM, CTR, or campaign/dark-ad data.",
   {
     profile_ids: z
       .array(z.string())
@@ -455,8 +490,14 @@ server.tool(
           "All platforms: 'lifetime.impressions', 'lifetime.engagements', 'lifetime.reactions', " +
           "'lifetime.video_views', 'lifetime.saves', 'lifetime.comments_count', 'lifetime.post_shares_count'. " +
           "Facebook only: 'lifetime.post_link_clicks', 'lifetime.post_content_clicks', 'lifetime.post_content_clicks_other'. " +
+          "Facebook paid vs organic: 'lifetime.impressions_paid', 'lifetime.impressions_organic', " +
+          "'lifetime.video_views_paid', 'lifetime.video_views_organic'. " +
+          "Facebook Premium Analytics: 'lifetime.video_views_30s_complete_paid', 'lifetime.video_views_30s_complete_organic', " +
+          "'lifetime.video_views_partial_paid', 'lifetime.video_views_partial_organic'. " +
           "Instagram: click metrics are NOT available (silently ignored by the API). " +
-          "INVALID (will error): 'lifetime.reach', 'lifetime.comments', 'lifetime.shares'."
+          "Instagram posts do not return paid metrics (keys such as 'lifetime.impressions_paid' are omitted, not errors). " +
+          "INVALID (will error): 'lifetime.reach', 'lifetime.comments', 'lifetime.shares'. " +
+          "Not available: ad spend, ROAS, CPC, CPM, CTR, or campaign/dark-ad metrics."
       ),
     created_time_start: z
       .string()
@@ -474,7 +515,9 @@ server.tool(
       .describe(
         "Additional fields to include. Valid: 'created_time', 'perma_link', 'text', 'post_type', " +
           "'network', 'customer_profile_id', 'guid', 'internal.tags.id'. " +
-          "Defaults to those fields if omitted."
+          "Defaults to those fields if omitted. " +
+          "Facebook posts: add 'is_boosted' (boolean) to identify boosted organic posts. It is a field, not a metric. " +
+          "Instagram posts do not return is_boosted."
       ),
     tag_ids: z
       .array(z.union([z.string(), z.number()]))

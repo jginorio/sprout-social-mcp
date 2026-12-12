@@ -564,6 +564,104 @@ function assertPublishingToolSchema(tool) {
   }
 }
 
+function assertIncludes(text, needles, label) {
+  for (const needle of needles) {
+    if (!text.includes(needle)) {
+      throw new Error(`${label} is missing ${JSON.stringify(needle)}`);
+    }
+  }
+}
+
+function assertPaidOrganicGuidance(tools) {
+  const profile = tools.find((tool) => tool.name === "get_profile_analytics");
+  const posts = tools.find((tool) => tool.name === "get_post_analytics");
+  if (!profile) throw new Error("get_profile_analytics was not listed");
+  if (!posts) throw new Error("get_post_analytics was not listed");
+
+  const profileMetrics = profile.inputSchema?.properties?.metrics?.description || "";
+  const profileText = `${profile.description || ""}\n${profileMetrics}`;
+  assertIncludes(
+    profileText,
+    [
+      "network_type 'facebook'",
+      "not 'facebook_page'",
+      "fb_instagram_account",
+      "Paid Views",
+      "impressions_paid",
+      "impressions_organic",
+      "engagements_paid",
+      "engagements_organic",
+      "reactions_paid",
+      "reactions_organic",
+      "comments_paid",
+      "comments_organic",
+      "shares_paid",
+      "shares_organic",
+      "post_link_clicks_paid",
+      "post_link_clicks_organic",
+      "post_content_clicks_other_paid",
+      "post_content_clicks_other_organic",
+      "video_views_paid",
+      "video_views_organic",
+      "video_views_30s_complete_paid",
+      "video_views_30s_complete_organic",
+      "video_views_partial_paid",
+      "video_views_partial_organic",
+      "saves_paid",
+      "saves_organic",
+      "dark-post",
+      "ad spend",
+      "CPC",
+      "CPM",
+      "CTR",
+      "ROAS",
+    ],
+    "get_profile_analytics paid vs organic guidance"
+  );
+  assertIncludes(
+    profileMetrics,
+    ["impressions_paid", "saves_paid", "video_views_30s_complete_organic", "dark-post"],
+    "get_profile_analytics metrics description"
+  );
+
+  const postMetrics = posts.inputSchema?.properties?.metrics?.description || "";
+  const postFields = posts.inputSchema?.properties?.fields?.description || "";
+  const postText = `${posts.description || ""}\n${postMetrics}\n${postFields}`;
+  assertIncludes(
+    postText,
+    [
+      "lifetime.impressions_paid",
+      "lifetime.impressions_organic",
+      "lifetime.video_views_paid",
+      "lifetime.video_views_organic",
+      "lifetime.video_views_30s_complete_paid",
+      "lifetime.video_views_30s_complete_organic",
+      "lifetime.video_views_partial_paid",
+      "lifetime.video_views_partial_organic",
+      "is_boosted",
+      "Instagram posts do not return paid metrics",
+      "Instagram posts do not return is_boosted",
+      "ad-account spend",
+      "ROAS",
+      "CPC",
+      "CPM",
+      "CTR",
+      "campaign/dark-ad",
+    ],
+    "get_post_analytics paid vs organic guidance"
+  );
+  assertIncludes(
+    postMetrics,
+    ["lifetime.impressions_paid", "lifetime.video_views_organic", "Instagram posts do not return paid metrics"],
+    "get_post_analytics metrics description"
+  );
+  assertIncludes(
+    postFields,
+    ["is_boosted", "Instagram posts do not return is_boosted"],
+    "get_post_analytics fields description"
+  );
+}
+
 async function listTools(rpc, evidenceDir) {
   const response = await rpc.request("tools/list", {});
   writeJson(path.join(evidenceDir, "tools-list.json"), response);
@@ -577,6 +675,7 @@ async function listTools(rpc, evidenceDir) {
     inputSchema: publishing.inputSchema,
   });
   assertPublishingToolSchema(publishing);
+  assertPaidOrganicGuidance(response.result.tools);
   return response;
 }
 

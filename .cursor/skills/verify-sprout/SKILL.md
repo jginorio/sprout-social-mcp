@@ -49,6 +49,7 @@ A healthy doctor exits 0 and writes `/tmp/sprout-social-mcp-verify/$RUN_ID/docto
 - MCP `initialize` returned `serverInfo.name` `Sprout Social MCP` and `serverInfo.version` equal to `package.json`
 - when `launch/launch.json` exists, `distSha256` still matches `dist/index.js`
 - MCP `tools/list` contains exactly the 18 tools registered in `src/index.ts`, including `create_publishing_post`
+- `get_profile_analytics` and `get_post_analytics` descriptions (and their `metrics` / `fields` schemas) document Facebook (`network_type` `facebook`) and Instagram (`fb_instagram_account`) paid vs organic metrics, Facebook `is_boosted`, the Instagram omission of paid post metrics and `is_boosted`, and the ad-account exclusion (no spend, CPC, CPM, CTR, or ROAS)
 - the `create_publishing_post` input schema has `group_id`, `customer_profile_ids`, `is_draft`, `text`, `scheduled_times`, `media` (`media_id` plus `media_type` `PHOTO`, `VIDEO`, `DOCUMENT`), and `tag_ids`, and does not advertise `profile_ids`, `scheduled_time`, `media_ids`, or `tags`
 - a read-only `get_groups` call hit `GET /v1/999001/metadata/customer/groups` on the mock and the MCP response includes `Verify Group`
 - `doctor.json` records the mock `apiBase`, server pid, package version, and dist sha256
